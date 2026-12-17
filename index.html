@@ -165,22 +165,16 @@ function start(img) {
 
   // ---------- cursor ----------
   let target = null, pos = null, on = 0, active = false;
-  let from = pick, to = pick, fade = 1, sweep = -1;   // sweep = início da onda de calor automática
-  const move = e => { const p = toUV(e.clientX, e.clientY);
-    if (sweep >= 0 && (p[0] < -.12 || p[0] > 1.12 || p[1] < -.05 || p[1] > 1.02)) return;   // longe do logo não interrompe a onda
-    sweep = -1; target = p; if (!active) pos = null; active = true; };
-  addEventListener('pointermove', move); addEventListener('pointerdown', move);
+  let from = pick, to = pick, fade = 1;
   const leave = () => { active = false; };
+  // o logo só acende com o mouse ou o dedo; tocar nos botões de cor não esquenta nada
+  const move = e => { if (e.target.closest?.('fieldset')) return leave();
+    target = toUV(e.clientX, e.clientY); if (!active) pos = null; active = true; };
+  addEventListener('pointermove', move); addEventListener('pointerdown', move);
   document.documentElement.addEventListener('pointerleave', leave); addEventListener('blur', leave);
   addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') leave(); }); addEventListener('pointercancel', leave);
 
-  // abertura: um calor percorre o logo uma vez e mostra que ele reage
-  const PATH = [[-.05, .12], [.2, .2], [.5, .12], [.85, .24], [.62, .33], [.5, .45], [.47, .7], [.5, .86], [.85, .88], [1.15, .92]];
-  const ghost = u => { const x = Math.min(.9999, u)*(PATH.length-1), i = x|0, f = x-i, g = k => PATH[Math.max(0, Math.min(PATH.length-1, k))];
-    return [0, 1].map(k => { const a = g(i-1)[k], b = g(i)[k], c = g(i+1)[k], d = g(i+2)[k];
-      return .5*(2*b+(c-a)*f+(2*a-5*b+4*c-d)*f*f+(3*b-a-3*c+d)*f*f*f); }); };
-
-  onPick = () => { if (fade >= .5) from = to; to = pick; fade = 0; pos = null; on = 0; sweep = calm ? -1 : 0; };
+  onPick = () => { if (fade >= .5) from = to; to = pick; fade = 0; pos = null; on = 0; };
 
   const step = dt => {
     const k = 1-Math.exp(-CFG.follow*dt); if (!target) return pass(dt, [9, 9], [9, 9], 0);
@@ -201,11 +195,9 @@ function start(img) {
     gl.uniform3f(u.mixc, from, to, fade*fade*(3-2*fade)); gl.uniform3fv(u.rest, CFG.rest.map(v => v/255)); gl.uniform1f(u.time, calm ? 0 : t);
     gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
-  let prev = 0, acc = 0, t0 = 0; const DT = 1/120, WAVE = 1.7, FADE = .35;
-  const frame = ms => { const t = ms/1000; if (!prev) { prev = t; if (!calm) { sweep = 0; t0 = t+.35; } }
+  let prev = 0, acc = 0; const DT = 1/120, FADE = .35;
+  const frame = ms => { const t = ms/1000; if (!prev) prev = t;
     const d = Math.min(.05, t-prev); acc += d; prev = t; fade = Math.min(1, fade+d/FADE);
-    if (sweep === 0) sweep = Math.max(t, t0);
-    if (sweep > 0 && t >= sweep) { const u = (t-sweep)/WAVE; if (u < 1) { target = ghost(u); active = true; } else { sweep = -1; active = false; } }
     while (acc >= DT) { step(DT); acc -= DT; }
     draw(t); document.documentElement.classList.add('on'); requestAnimationFrame(frame); };
   requestAnimationFrame(frame);
